@@ -50,7 +50,7 @@ function Login() {
     try {
       await loginMutation.mutateAsync(data)
     } catch {
-      // error is handled by useAuth hook
+      // Error is handled by useAuth hook
     }
   }
 
@@ -80,8 +80,8 @@ function Login() {
           mb={4}
         />
         <Field
-          invalid={!!errors.username}
-          errorText={errors.username?.message || !!error}
+          invalid={!!errors.username || !!error}
+          errorText={errors.username?.message || error || ""}
         >
           <InputGroup w="100%" startElement={<FiMail />}>
             <Input

@@ -10,7 +10,7 @@ import {
   type UserRegister,
   UsersService,
 } from "@/client"
-import { handleError } from "@/utils"
+import useCustomToast from "@/hooks/useCustomToast"
 
 const isLoggedIn = () => {
   return localStorage.getItem("access_token") !== null
@@ -20,6 +20,7 @@ const useAuth = () => {
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { showErrorToast } = useCustomToast()
   const { data: user } = useQuery<UserPublic | null, Error>({
     queryKey: ["currentUser"],
     queryFn: UsersService.readUserMe,
@@ -34,7 +35,12 @@ const useAuth = () => {
       navigate({ to: "/login" })
     },
     onError: (err: ApiError) => {
-      handleError(err)
+      const errDetail = (err.body as any)?.detail
+      let errorMessage = errDetail || "Something went wrong."
+      if (Array.isArray(errDetail) && errDetail.length > 0) {
+        errorMessage = errDetail[0].msg
+      }
+      showErrorToast(errorMessage)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] })
@@ -54,7 +60,13 @@ const useAuth = () => {
       navigate({ to: "/" })
     },
     onError: (err: ApiError) => {
-      handleError(err)
+      const errDetail = (err.body as any)?.detail
+      let errorMessage = errDetail || "Something went wrong."
+      if (Array.isArray(errDetail) && errDetail.length > 0) {
+        errorMessage = errDetail[0].msg
+      }
+      showErrorToast(errorMessage)
+      setError(errorMessage)
     },
   })
 
@@ -78,11 +90,14 @@ const useAuth = () => {
         navigate({ to: "/" })
         return true
       } else {
-        throw new Error("Windows authentication failed")
+        const errorData = await response.json()
+        throw new Error(errorData.detail || "Windows authentication failed")
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Windows authentication error:", err)
-      setError("Windows authentication failed")
+      const errorMessage = err.message || "Windows authentication failed"
+      showErrorToast(errorMessage)
+      setError(errorMessage)
       return false
     }
   }
