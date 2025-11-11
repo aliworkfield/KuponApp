@@ -1,16 +1,26 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
+
+
+import os       #####
+import getpass
+from datetime import datetime
+from fastapi import APIRouter, Depends
+from sqlmodel import Session, select
+from app.models import User
+from app.core.db import get_session
+
 from app import crud
 from app.api.deps import CurrentUser, CurrentUserWindowsAuth, SessionDep
 from app.core import security
 from app.core.config import settings
-from app.core.security import get_password_hash
-from app.models import Message, NewPassword, Token, UserPublic
+from app.core.security import get_password_hash, create_access_token
+from app.models import Message, NewPassword, Token, User, UserPublic
 from app.utils import (
     generate_password_reset_token,
     generate_reset_password_email,
@@ -111,3 +121,93 @@ def reset_password(session: SessionDep, body: NewPassword) -> Message:
     session.add(user)
     session.commit()
     return Message(message="Password updated successfully")
+
+
+
+@router.get("/api/test/pingT")
+async def ping():
+    """Simple test endpoint"""
+    return {"message": "Backend is alive!  YENİ"}
+
+@router.get("/api/test/user")
+async def get_windows_user(request: Request):
+    """
+    Returns the current Windows user running the backend process.
+    """
+    try:
+        # Try different methods to get username depending on the environment
+        username = (
+            os.getenv("USERNAME")
+            or os.getenv("USER")
+            or getpass.getuser()
+            or "UnknownUser"
+        )
+        domain = os.getenv("USERDOMAIN", "LocalMachine")
+        return {"domain": domain, "username": username, "full": f"{domain}\\{username}"}
+    except Exception as e:
+        return {"error": str(e)}
+    
+
+    
+    # ------------------------
+
+@router.get("/login/window")
+async def login_windows(db: Session = Depends(get_session)):
+    print("[1] Route entered")
+
+    username = os.getenv("USERNAME") or getpass.getuser()
+    domain = os.getenv("USERDOMAIN", "LocalMachine")
+    print(f"[2] User detected: {domain}\\{username}")
+
+    print("[3] Running query...")
+    stmt = select(User).where(User.username == username)
+    user = db.exec(stmt).first()
+    print(f"[4] Query complete. User found: {bool(user)}")
+
+    if not user:
+        print("[5] Creating new user...")
+        user = User(
+            email=f"{username}@{domain}.local",
+            hashed_password="windows_auth",
+            domain=domain,
+            username=username,
+            full_name=username,
+            is_active=True,
+            is_superuser=False,
+            role="user",
+            last_login=datetime.utcnow(),
+        )
+        db.add(user)
+        print("[6] Before commit...")
+        db.commit()
+        print("[7] Commit done, refreshing...")
+        db.refresh(user)
+        print("[8] User created.")
+    else:
+        print("[9] Updating existing user...")
+        user.last_login = datetime.utcnow()
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        print("[10] User updated.")
+
+    # ✅ Create JWT token (same as normal login)
+    access_token_expires = timedelta(minutes=60)
+    access_token = create_access_token(
+        subject=str(user.id),
+        expires_delta=access_token_expires,
+    )
+
+    print("[11] Returning JWT response...")
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "id": str(user.id),
+            "domain": user.domain,
+            "username": user.username,
+            "full_name": user.full_name,
+            "role": user.role,
+            "last_login": user.last_login,
+        },
+    }

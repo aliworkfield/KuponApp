@@ -21,6 +21,7 @@ const useAuth = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
+
   const { data: user } = useQuery<UserPublic | null, Error>({
     queryKey: ["currentUser"],
     queryFn: UsersService.readUserMe,
@@ -57,6 +58,7 @@ const useAuth = () => {
   const loginMutation = useMutation({
     mutationFn: login,
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       navigate({ to: "/" })
     },
     onError: (err: ApiError) => {
@@ -70,37 +72,36 @@ const useAuth = () => {
     },
   })
 
-  // Windows Authentication
+  // ✅ Windows Authentication (backend: /api/v1/login/window)
   const loginWithWindowsAuth = async () => {
-    try {
-      // For development, we can simulate Windows Auth with a custom header
-      // In production, this would be handled by the server with proper Kerberos/NTLM
-      const response = await fetch("/api/v1/login/windows-auth", {
-        method: "GET",
-        headers: {
-          "X-Windows-User": "devuser@example.com", // This would be set by the server in production
-        },
-      })
-      
-      if (response.ok) {
-        const tokenData = await response.json()
-        localStorage.setItem("access_token", tokenData.access_token)
-        // Refresh the user data
-        queryClient.invalidateQueries({ queryKey: ["currentUser"] })
-        navigate({ to: "/" })
-        return true
-      } else {
-        const errorData = await response.json()
-        throw new Error(errorData.detail || "Windows authentication failed")
-      }
-    } catch (err: any) {
-      console.error("Windows authentication error:", err)
-      const errorMessage = err.message || "Windows authentication failed"
-      showErrorToast(errorMessage)
-      setError(errorMessage)
-      return false
+  try {
+    const response = await fetch("/api/v1/login/window", {
+      method: "GET",
+      credentials: "include",
+    })
+
+    const tokenData = await response.json() // parse once
+
+    if (!response.ok) {
+      throw new Error(tokenData.detail || "Windows authentication failed")
     }
+
+    if (!tokenData.access_token) {
+      throw new Error("Invalid token response")
+    }
+
+    localStorage.setItem("access_token", tokenData.access_token)
+    await queryClient.invalidateQueries({ queryKey: ["currentUser"] })
+    navigate({ to: "/" })
+    return true
+  } catch (err: any) {
+    console.error("Windows authentication error:", err)
+    const errorMessage = err.message || "Windows authentication failed"
+    showErrorToast(errorMessage)
+    setError(errorMessage)
+    return false
   }
+}
 
   const logout = () => {
     localStorage.removeItem("access_token")
