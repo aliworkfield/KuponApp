@@ -75,7 +75,7 @@ const useAuth = () => {
     try {
       // For development, we can simulate Windows Auth with a custom header
       // In production, this would be handled by the server with proper Kerberos/NTLM
-      const response = await fetch("/api/v1/login/windows-auth", {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/login/windows-auth`, {
         method: "GET",
         headers: {
           "X-Windows-User": "devuser@example.com", // This would be set by the server in production
@@ -90,8 +90,14 @@ const useAuth = () => {
         navigate({ to: "/" })
         return true
       } else {
-        const errorData = await response.json()
-        throw new Error(errorData.detail || "Windows authentication failed")
+        // Handle non-JSON responses (like HTML error pages)
+        const contentType = response.headers.get("content-type")
+        if (contentType && contentType.includes("application/json")) {
+          const errorData = await response.json()
+          throw new Error(errorData.detail || "Windows authentication failed")
+        } else {
+          throw new Error("Windows authentication failed: Invalid response format")
+        }
       }
     } catch (err: any) {
       console.error("Windows authentication error:", err)

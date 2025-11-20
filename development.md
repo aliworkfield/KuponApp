@@ -205,3 +205,46 @@ Adminer: http://localhost.tiangolo.com:8080
 Traefik UI: http://localhost.tiangolo.com:8090
 
 MailCatcher: http://localhost.tiangolo.com:1080
+
+## Development Workflow Without Docker
+
+Here's how to run the application for development without Docker:
+
+### Backend (Terminal 1):
+
+```bash
+cd c:\Users\insan\KuponApp1\backend
+.venv\Scripts\activate
+uvicorn app.main:app --reload
+```
+
+### Database (Terminal 2):
+
+```bash
+cd c:\Users\insan\KuponApp1
+docker-compose up -d db
+```
+
+### Frontend (Terminal 3):
+
+```bash
+cd c:\Users\insan\KuponApp1\frontend
+npm run dev
+```
+
+### Running Database Migrations (when needed):
+
+```bash
+cd c:\Users\insan\KuponApp1\backend
+.venv\Scripts\activate
+alembic upgrade heads
+```
+
+This setup allows you to:
+
+- Develop the backend with hot reloading
+- Develop the frontend with hot reloading
+- Access the database through Docker (since it's easier to run PostgreSQL in Docker)
+- Make changes to both frontend and backend code and see them reflected immediately
+
+The application is now running and ready for development without Docker!
