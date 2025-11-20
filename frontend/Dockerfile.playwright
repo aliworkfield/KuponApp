@@ -6,7 +6,16 @@ COPY package*.json /app/
 
 RUN npm install
 
-RUN npx -y playwright install --with-deps
+#RUN npx -y playwright install --with-deps
+# Copy local Chromium zip file into the image
+COPY chromium-linux.zip /tmp/chromium-linux.zip
+
+# Unzip Chromium manually to Playwright’s expected path
+RUN apt-get update && apt-get install -y unzip && \
+    mkdir -p /root/.cache/ms-playwright/chromium-1124 && \
+    unzip /tmp/chromium-linux.zip -d /root/.cache/ms-playwright/chromium-1124 && \
+    rm /tmp/chromium-linux.zip
+
 
 COPY ./ /app/
 
